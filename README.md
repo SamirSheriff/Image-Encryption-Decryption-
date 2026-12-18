@@ -14,12 +14,6 @@ The key you type is hashed with SHA-256 to form a 256-bit AES key.
 Ciphertext stealing keeps the encrypted channel exactly the same size as the
 original, so decryption restores the image perfectly.
 
-## Run
-```
-python -m pip install -r requirements.txt
-python main.py
-```
-
 ## Project layout
 ```
 main.py              entry point
