@@ -3,17 +3,11 @@ import unittest
 import numpy as np
 from PIL import Image
 
-from ..core import decrypt_image, encrypt_image
-from ..core.aes_ecb import derive_key, ecb_decrypt, ecb_encrypt
-from ..core.binary_utils import binary_string_to_bytes, channel_to_binary_string
+from core import decrypt_image, encrypt_image
+from core.aes_ecb import derive_key, ecb_decrypt, ecb_encrypt
 
 
 class CoreTests(unittest.TestCase):
-    def test_binary_string_format(self):
-        s = channel_to_binary_string(np.array([[108]], dtype=np.uint8))
-        self.assertEqual(s, "01101100")
-        self.assertEqual(binary_string_to_bytes(s), bytes([108]))
-
     def test_ecb_keeps_length_and_roundtrips(self):
         key = derive_key("k")
         for n in (16, 17, 31, 32, 100, 1001):

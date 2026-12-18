@@ -2,7 +2,6 @@
 import customtkinter as ctk
 import numpy as np
 from PIL import Image
-
 from . import theme
 
 PREVIEW_W, PREVIEW_H = 440, 190
@@ -41,7 +40,11 @@ class ImagePanel(ctk.CTkFrame):
         super().__init__(master, fg_color=theme.CARD, corner_radius=16,
                          border_width=1, border_color=theme.BORDER)
         self.grid_columnconfigure(0, weight=1)
+        self.grid_rowconfigure(1, weight=1)   # preview takes all spare height
         self._refs: list = []
+        self._rgb: Image.Image | None = None
+        self._cipher = False
+        self._resize_job = None
 
         head = ctk.CTkFrame(self, fg_color="transparent")
         head.grid(row=0, column=0, sticky="ew", padx=18, pady=(12, 6))
@@ -55,7 +58,9 @@ class ImagePanel(ctk.CTkFrame):
 
         box = ctk.CTkFrame(self, fg_color=theme.CARD_ALT, corner_radius=12,
                            width=PREVIEW_W, height=PREVIEW_H)
-        box.grid(row=1, column=0, padx=18)
+        box.grid(row=1, column=0, padx=18, sticky="nsew")
+        box.bind("<Configure>", self._on_box_resize)
+        self.box = box
         self.preview = ctk.CTkLabel(box, text="No image", image=blank_image(),
                                     font=theme.font(13), text_color=theme.MUTED)
         self.preview.place(relx=0.5, rely=0.5, anchor="center")
@@ -81,19 +86,45 @@ class ImagePanel(ctk.CTkFrame):
     def set_title(self, text: str) -> None:
         self.title_label.configure(text=text)
 
+    def _box_size(self) -> tuple[int, int]:
+        """Current preview box size in CTk (logical) pixels."""
+        try:
+            scale = ctk.ScalingTracker.get_widget_scaling(self.box)
+        except Exception:
+            scale = 1.0
+        w = max(PREVIEW_W // 2, int(self.box.winfo_width() / scale))
+        h = max(PREVIEW_H // 2, int(self.box.winfo_height() / scale))
+        return w, h
+
+    def _on_box_resize(self, _event=None) -> None:
+        if self._rgb is None:
+            return
+        if self._resize_job is not None:
+            self.after_cancel(self._resize_job)
+        self._resize_job = self.after(60, self._render_preview)
+
+    def _render_preview(self) -> None:
+        self._resize_job = None
+        if self._rgb is None:
+            return
+        method = RESAMPLE.NEAREST if self._cipher else RESAMPLE.LANCZOS
+        bw, bh = self._box_size()
+        size = fit(self._rgb.size, (bw - 16, bh - 16))
+        main = ctk.CTkImage(light_image=self._rgb.resize(size, method),
+                            dark_image=self._rgb.resize(size, method), size=size)
+        self.preview.configure(image=main, text="")
+        self._main_ref = main
+
     def set_image(self, img: Image.Image, cipher: bool = False) -> None:
         """`cipher=True` uses nearest-neighbour so noise stays noisy when scaled."""
         method = RESAMPLE.NEAREST if cipher else RESAMPLE.LANCZOS
         rgb = img.convert("RGB")
-
-        size = fit(rgb.size, (PREVIEW_W - 16, PREVIEW_H - 16))
-        main = ctk.CTkImage(light_image=rgb.resize(size, method),
-                            dark_image=rgb.resize(size, method), size=size)
-        self.preview.configure(image=main, text="")
-        self._refs = [main]
+        self._rgb, self._cipher = rgb, cipher
+        self._render_preview()
 
         tsize = fit(rgb.size, (THUMB_W - 8, THUMB_H - 8))
         small = np.asarray(rgb.resize(tsize, method))
+        self._refs = []
         for i, lbl in enumerate(self.thumbs):
             t = tint_channel(small[:, :, i], i)
             timg = ctk.CTkImage(light_image=t, dark_image=t, size=tsize)
@@ -107,4 +138,5 @@ class ImagePanel(ctk.CTkFrame):
         for lbl in self.thumbs:
             lbl.configure(image=blank_image())
         self.caption.configure(text="")
+        self._rgb = None
         self._refs = []

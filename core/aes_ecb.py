@@ -1,9 +1,3 @@
-"""AES in ECB mode with ciphertext stealing.
-
-Ciphertext stealing keeps the output exactly as long as the input, so an
-encrypted channel has the same number of pixels as the original and can be
-decrypted perfectly (no padding bytes to lose).
-"""
 import hashlib
 from Crypto.Cipher import AES
 

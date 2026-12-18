@@ -1,18 +1,12 @@
-"""Main application window."""
 import queue
 import secrets
 import threading
 import time
 from pathlib import Path
 from tkinter import filedialog
-
 import customtkinter as ctk
 from PIL import Image
-
-from ..core import decrypt_image, encrypt_image
-from ..core.binary_utils import pixel_bits
-from ..core.image_cipher import CHANNEL_NAMES, split_channels
-
+from core import decrypt_image, encrypt_image
 from . import theme
 from .widgets import ImagePanel
 
@@ -23,7 +17,7 @@ STATUS_COLORS = {"info": theme.MUTED, "success": theme.SUCCESS,
 class App(ctk.CTk):
     def __init__(self) -> None:
         super().__init__()
-        self.title("AES-ECB Image Cipher")
+        self.title("AES Image Cipher")
         self.geometry("1100x790")
         self.minsize(1060, 780)
         self.configure(fg_color=theme.BG)
@@ -40,7 +34,6 @@ class App(ctk.CTk):
         self._build_header()
         self._build_workspace()
         self._build_controls()
-        self._build_binary_view()
         self._build_status()
         self._apply_mode()
 
@@ -50,11 +43,11 @@ class App(ctk.CTk):
         header.grid(row=0, column=0, sticky="ew", padx=24, pady=(12, 4))
         header.grid_columnconfigure(0, weight=1)
 
-        ctk.CTkLabel(header, text="AES-ECB Image Cipher", anchor="w",
+        ctk.CTkLabel(header, text="AES Image Cipher", anchor="w",
                      font=theme.font(26, "bold"), text_color=theme.TEXT
                      ).grid(row=0, column=0, sticky="w")
         ctk.CTkLabel(header, anchor="w", font=theme.font(13), text_color=theme.MUTED,
-                     text="Split into R · G · B  →  binary strings  →  AES-256  →  rebuild image"
+                     text="Split into R · G · B  →  bytes  →  AES-256  →  rebuild image"
                      ).grid(row=1, column=0, sticky="w")
 
         self.mode_switch = ctk.CTkSegmentedButton(
@@ -69,6 +62,7 @@ class App(ctk.CTk):
         ws = ctk.CTkFrame(self, fg_color="transparent")
         ws.grid(row=1, column=0, sticky="nsew", padx=24, pady=4)
         ws.grid_columnconfigure((0, 2), weight=1, uniform="panel")
+        ws.grid_rowconfigure(0, weight=1)
 
         self.input_panel = ImagePanel(ws, "Original image")
         self.input_panel.grid(row=0, column=0, sticky="nsew")
@@ -125,24 +119,9 @@ class App(ctk.CTk):
                            padx=18, pady=(10, 14))
         self.progress.set(0)
 
-    def _build_binary_view(self) -> None:
-        card = ctk.CTkFrame(self, fg_color=theme.CARD, corner_radius=16,
-                            border_width=1, border_color=theme.BORDER)
-        card.grid(row=3, column=0, sticky="ew", padx=24, pady=(0, 8))
-        card.grid_columnconfigure(0, weight=1)
-
-        ctk.CTkLabel(card, text="Binary strings  ·  first 4 pixels of each channel",
-                     anchor="w", font=theme.font(12, "bold"), text_color=theme.MUTED
-                     ).grid(row=0, column=0, sticky="w", padx=18, pady=(10, 4))
-        self.binary_box = ctk.CTkTextbox(card, height=80, wrap="none", corner_radius=10,
-                                         font=theme.mono(12), fg_color=theme.CARD_ALT,
-                                         text_color=theme.TEXT)
-        self.binary_box.grid(row=1, column=0, sticky="ew", padx=14, pady=(0, 14))
-        self.binary_box.configure(state="disabled")
-
     def _build_status(self) -> None:
         self.status = ctk.CTkLabel(self, text="", anchor="w", font=theme.font(13))
-        self.status.grid(row=4, column=0, sticky="ew", padx=28, pady=(0, 14))
+        self.status.grid(row=3, column=0, sticky="ew", padx=28, pady=(0, 14))
 
     # ------------------------------------------------------------- state
     def _apply_mode(self) -> None:
@@ -159,7 +138,6 @@ class App(ctk.CTk):
 
         self.output_img = None
         self.output_panel.clear()
-        self._write_binary("")
         self._refresh_buttons()
 
         if self.input_img is not None:
@@ -179,19 +157,6 @@ class App(ctk.CTk):
 
     def _set_status(self, text: str, kind: str = "info") -> None:
         self.status.configure(text=text, text_color=STATUS_COLORS[kind])
-
-    def _write_binary(self, text: str) -> None:
-        self.binary_box.configure(state="normal")
-        self.binary_box.delete("1.0", "end")
-        self.binary_box.insert("1.0", text)
-        self.binary_box.configure(state="disabled")
-
-    def _show_binary(self, before: Image.Image, after: Image.Image) -> None:
-        a, b = split_channels(before), split_channels(after)
-        lines = ["    " + "input".ljust(35) + "       output"]
-        for name, ca, cb in zip(CHANNEL_NAMES, a, b):
-            lines.append(f"{name}   {' '.join(pixel_bits(ca))}   →   {' '.join(pixel_bits(cb))}")
-        self._write_binary("\n".join(lines))
 
     # ----------------------------------------------------------- actions
     def _on_mode_change(self, value: str) -> None:
@@ -294,7 +259,6 @@ class App(ctk.CTk):
                     _, result, elapsed, mode = item
                     self.output_img = result
                     self.output_panel.set_image(result, cipher=(mode == "encrypt"))
-                    self._show_binary(self.input_img, result)
                     self.progress.set(1)
                     verb = "Encrypted" if mode == "encrypt" else "Decrypted"
                     self._set_status(f"{verb} {result.width} × {result.height} image "
