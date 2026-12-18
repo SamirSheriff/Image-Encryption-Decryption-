@@ -1,7 +1,3 @@
-"""Pixels <-> binary strings.
-
-One pixel value is 8 characters, e.g. a red value of 108 -> "01101100".
-"""
 import numpy as np
 
 

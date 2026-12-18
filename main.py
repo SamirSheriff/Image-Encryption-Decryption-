@@ -1,7 +1,4 @@
-import sys
 import customtkinter as ctk
-import numpy
-import PIL
 from gui.app import App
 
 

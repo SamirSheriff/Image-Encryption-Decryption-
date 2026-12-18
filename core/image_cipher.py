@@ -2,6 +2,7 @@ from typing import Callable, Optional
 import numpy as np
 from PIL import Image
 from .aes_ecb import derive_key, ecb_decrypt, ecb_encrypt
+from .binary_utils import (binary_string_to_bytes, bytes_to_binary_string, channel_to_binary_string)
 
 CHANNEL_NAMES = ("R", "G", "B")
 Progress = Optional[Callable[[float, str], None]]
@@ -30,13 +31,15 @@ def _transform(img: Image.Image, password: str, encrypt: bool, progress: Progres
         start = 0.06 + i * 0.30
 
         report(start, f"{name}: pixels to bytes")
-        data = np.ascontiguousarray(channel, dtype=np.uint8).tobytes()
+        bin_str = channel_to_binary_string(channel)
+        data = binary_string_to_bytes(bin_str)
 
         report(start + 0.12, f"{name}: AES-256 ECB {verb}")
         data = ecb_encrypt(data, key) if encrypt else ecb_decrypt(data, key)
 
         report(start + 0.24, f"{name}: bytes back to pixels")
-        out.append(np.frombuffer(data, dtype=np.uint8).reshape(height, width))
+        pixels = binary_string_to_bytes(bytes_to_binary_string(data))
+        out.append(np.frombuffer(pixels, dtype=np.uint8).reshape(height, width))
 
     report(0.97, "Merging channels")
     return merge_channels(out)
